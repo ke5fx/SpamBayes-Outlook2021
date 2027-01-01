@@ -1,0 +1,25 @@
+<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui" onLoad="RibbonLoaded">
+  <ribbon>
+    <tabs>
+      <tab idMso="TabMail">
+        <group id="SpamBayesGroup" label="SpamBayes">
+          <button id="SbSpam" label="Mark as Spam" onAction="RunCommand"
+                  screentip="Train as spam and move to the configured spam folder"/>
+          <button id="SbRecover" label="Recover" imageMso="Undo" onAction="RunCommand"
+                  screentip="Train as good and return to the monitored folder"/>
+          <menu id="SbTrain" label="Train Only" screentip="Learn from selected mail without moving it">
+            <button id="SbGoodOnly" label="Train as Good" onAction="RunCommand"/>
+            <button id="SbSpamOnly" label="Train as Spam" onAction="RunCommand"/>
+          </menu>
+          <separator id="SbDivider"/>
+          <button id="SbClues" label="Show Clues" imageMso="FindDialog" onAction="RunCommand"
+                  screentip="Inspect one message without changing it"/>
+          <button id="SbFilter" label="Filter Now" onAction="RunCommand"
+                  screentip="Score selected mail in the monitored folder. Moves require 50 active examples of each kind."/>
+          <button id="SbSettings" getLabel="SettingsLabel" onAction="RunCommand"
+                  screentip="Choose folders, thresholds and automatic actions"/>
+        </group>
+      </tab>
+    </tabs>
+  </ribbon>
+</customUI>
