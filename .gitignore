@@ -1,0 +1,22 @@
+.vs/
+bin/
+obj/
+*.snk
+*.user
+dist/
+*.sb
+*.sb.*
+*.sblog
+*.pst
+*.ost
+*.msg
+*.eml
+*.pfx
+settings.xml
+__pycache__/
+*.pyc
+
+# Local mailbox searches, session notes and independent reviews
+/messages.txt
+/SpamBayes-session-*.txt
+/review*.md
