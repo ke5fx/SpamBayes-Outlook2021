@@ -1,24 +1,16 @@
 # SpamBayes 1.5.2 for Outlook 2021 (64-bit)
 
-This C# COM add-in targets **64-bit classic Outlook 2021** on Windows with .NET Framework 4.8. Filtering and training run locally. New profiles start with an empty model. Upgrading keeps existing labels, folder settings and saved message scores.
+SpamBayes learns to distinguish good mail from spam in **64-bit classic Outlook 2021** on Windows. This C# COM add-in requires .NET Framework 4.8. Training and scoring run locally.
 
-**New in 1.5.2**. Internet headers, detailed Received routes and links each need **20 active good and 20 active spam examples** containing that kind of clue before the classifier uses it. The [offline refresh utility](#refresh-existing-training-from-pst-files) reports whether the refreshed examples will meet the header minimum.
+[Build from source](#source-and-build) | [Install](#install-or-update) | [First run](#first-run-and-live-test) | [Train by moving messages](#train-by-moving-messages) | [Display scores](#display-scores-in-the-monitored-spam-and-unsure-folders) | [Trace a message](#trace-a-message)
 
-**Both automatic filing and Filter Now require 50 active good messages and 50 active spam messages before moving anything based on a score.** Existing active examples count. The installer leaves earlier examples and messages alone.
+New profiles start with an empty classifier. Train it with **Train Only** or by moving messages between the configured folders. By default, the classifier uses the [most recently trained 1,000 messages of each kind](#training-limits-and-compaction).
 
-The classifier uses the most recently trained **1,000 good messages and 1,000 spam messages** by default. Adjust each limit separately in **SpamBayes > Settings**. [Older examples](#training-limits-and-compaction) retain their labels and protection from automatic refiling.
-
-Automated checks cover x64 COM activation, the installed Outlook and Office interfaces, and simulated mailbox operations. Live drag-and-drop and column rendering still need verification in Outlook. The installer and DLL have no Authenticode publisher signature.
-
-**New in 1.3**. Moving a message from Unsure to the monitored Inbox trains it as good mail. Previously scored mail returned to Inbox keeps its score and stays put. To deliberately rescore it, use **Filter Now**. An exclamation mark on **Settings (!)** means SpamBayes has a problem to review.
-
-**1.3.1** adds a protected training backup and expands [profile repair](#profile-repair). Opening Settings acknowledges a temporary alert even if you click Cancel. An alert that requires a repair stays until you resolve the problem. Acknowledging an uncertain move leaves automatic retries blocked.
-
-Automatic moves require **unread mail no more than 72 hours old**. Older or read messages can still receive a score in place. Settings keeps a count of unconfirmed moves across Outlook restarts and offers a retry if another program locks the training file.
+**Automatic scoring and both move options start off.** Even with moves enabled, automatic scoring and **Filter Now** leave mail in place until you have at least **50 active good messages and 50 active spam messages**. Automatic filing is limited to unread messages no more than 72 hours old.
 
 ## Install or update
 
-Version 1.5.2 reads earlier training files directly. No retraining is needed. If you may need to return to an older version, back up the [profile directory](#data-and-limitations) with Outlook closed before upgrading. Versions before 1.4 cannot read the newer training records.
+If you're building from source, [run the build script](#source-and-build) to create the installation ZIP. Setup preserves your training, folder settings and saved scores. The installer and DLL have no Authenticode publisher signature.
 
 1. Close Outlook completely. If another SpamBayes add-in is enabled, disable it first under **File > Options > Add-ins > Manage COM Add-ins > Go** to avoid processing each message twice.
 2. Extract `SpamBayes-Outlook2021-x64.zip` to a local folder. Keep `Setup.exe` and `SpamBayes.Outlook.dll` together. Run `Setup.exe` as your regular Windows user and choose **Install or update**.
@@ -43,7 +35,7 @@ Open **SpamBayes > Settings > Activity log...**. Choose a month and search for a
 
 During bulk drags SpamBayes writes one **Move observed** record per message and lets Windows group disk writes. It forces a flush on the first observation and every 16 thereafter between timer ticks. A sudden power loss can leave the most recent observations missing. SpamBayes still forces every **Move requested** record to disk before filing. If the final log write fails after a verified move, Settings reports a logging problem.
 
-The log starts with this upgrade. It covers SpamBayes scoring, previews, training and filing, including skipped operations and errors. An absent record cannot establish whether a message reached Outlook. The add-in only sees the events Outlook delivers to it. It cannot reconstruct earlier activity or recover mail.
+The log covers scoring, previews, training and filing, including skipped operations and errors. SpamBayes can record only the events Outlook delivers to it. A missing log entry cannot tell you whether a message reached Outlook. The log cannot recover mail.
 
 Monthly files live in the profile's `Activity` directory as `YYYY-MM.sblog`. Windows DPAPI protects each record for your Windows account. The log includes message identifiers, sender, subject, folder paths, score when calculated and the outcome. It excludes message bodies, training tokens and attachments. Files are retained until you remove them. With Outlook closed you can back up or remove individual months independently of `training.sb`. Check Settings if a log write fails.
 
@@ -64,13 +56,13 @@ These moves between folders configured in **SpamBayes > Settings** train the cla
 | Spam | Inbox | Good mail (ham) |
 | Unsure | Inbox | Good mail (ham) |
 
-Corrections replace the previous label. Moving mail back from Spam or Unsure trains it as good even if it has never been scored. SpamBayes leaves it in Inbox and preserves any saved score. Other routes leave the training label alone. SpamBayes ignores its own filing operations. Use **Show Clues** to check a label or **Settings** to see training totals.
+Corrections replace the previous label. Returning a message from Spam or Unsure to Inbox trains it as good mail, even if it has never been scored. SpamBayes leaves it in Inbox and preserves any saved score. Use **Filter Now** to rescore it. Other routes leave the training label alone. SpamBayes ignores its own filing operations. Use **Show Clues** to check a label or **Settings** to see training totals.
 
 The add-in checks the source, destination and message search key before learning. Outlook's [BeforeItemMove event](https://learn.microsoft.com/en-us/office/vba/api/outlook.folder.beforeitemmove) covers the Move command and can also fire for moves made by other software. Moves synchronized from another device may be missed. For bulk drops, Outlook can omit arrival notifications. SpamBayes checks the original entry ID when possible. If a label is missing, use **Train Only** on the selected messages.
 
 ## Internet headers
 
-SpamBayes reads [Internet headers from Outlook](https://learn.microsoft.com/en-us/office/vba/api/outlook.propertyaccessor.getproperty) when you train, score or preview a message. The same rules apply to drag-and-drop and Ribbon training. Older examples keep their original clues until you refresh or retrain them. The add-in never scans the mailbox on startup. **Show Clues** displays the strongest learned differences for the selected message. A header clue can appear there once the classifier has learned it.
+SpamBayes reads [Internet headers from Outlook](https://learn.microsoft.com/en-us/office/vba/api/outlook.propertyaccessor.getproperty) when you train, score or preview a message. The same rules apply to drag-and-drop and Ribbon training. The add-in never scans the mailbox on startup. To add missing header clues to existing examples, [refresh them from a PST](#refresh-existing-training-from-pst-files) or train those messages again. **Show Clues** displays the strongest learned differences for the selected message.
 
 Following the [original tokenizer](https://github.com/smontanaro/spambayes/blob/master/spambayes/spambayes/tokenizer.py) and its [defaults](https://github.com/smontanaro/spambayes/blob/master/spambayes/spambayes/Options.py), the add-in uses these features.
 
@@ -80,25 +72,25 @@ Following the [original tokenizer](https://github.com/smontanaro/spambayes/blob/
 
 **Use Received routing clues** in Settings adds sending host names, IPv4 prefixes and routing comments. It starts off. Enable it if routing is useful for distinguishing your mail. Disabling it stops using these additional clues for scoring and new training. No network lookup is performed.
 
-### How mixed training affects scores
+### When clues affect scores
 
-Examples from before 1.5 have no Internet header data. The classifier compares header clues using only active examples with headers in each class. A few examples can make ordinary headers look unusually significant. SpamBayes therefore stores header clues from the start and begins using them for scores once at least 20 active good and 20 active spam messages have headers. The minimum applies to the group as a whole. Individual clues can be rare or occur in just one class.
+SpamBayes stores header clues as you train. To keep a handful of examples from making ordinary headers seem too important, the classifier waits for **20 active good messages and 20 active spam messages with headers** before using those clues in scores. It compares only examples with headers. Individual clues can be rare or occur in just one class.
 
 Detailed Received clues and URL clues each use their own counts and the same minimum. For example, 100 good and 100 spam messages may have headers, but if only 12 good messages have links, URL clues stay out of scores. Correcting or expiring an example can drop a group below its minimum and pause its contribution again. Sender, subject, ordinary body words and attachment clues continue to use all active training. The separate 50-per-class filing rule also uses all active examples.
 
-The add-in recognizes HTTP, HTTPS and FTP links in Outlook's plain-text body using the [original SpamBayes URL rules](https://github.com/smontanaro/spambayes/blob/master/spambayes/spambayes/tokenizer.py#L971-L981). It examines up to 2,048 characters after the protocol per link and retains pieces up to 64 characters. Links are never opened. Full HTML source is not parsed. New training picks up the revised link clues. The offline utility retains previously saved body and link clues.
+The add-in recognizes HTTP, HTTPS and FTP links in Outlook's plain-text body using the [original SpamBayes URL rules](https://github.com/smontanaro/spambayes/blob/master/spambayes/spambayes/tokenizer.py#L971-L981). It examines up to 2,048 characters after the protocol per link and retains pieces up to 64 characters. Links are never opened. Full HTML source is not parsed. The offline refresh utility preserves saved body and link clues.
 
 When Outlook has no usable Internet headers, SpamBayes still uses the sender, subject, body, URLs and attachment extensions. Header processing accepts blocks up to 131,072 characters and 512 fields. It considers up to 128 mailboxes per address field and keeps up to 512 distinct header clues within the overall message limit. The protected training data can include names, addresses, filenames and other selected values. SpamBayes does not save a copy of the full header block.
 
 ## Refresh existing training from PST files
 
-`RefreshTraining.exe` is a standalone x64 console program included in the ZIP. It reads training files from earlier versions of this C# add-in, including **1.0.1.0**. It can update them directly. **Close Outlook and install 1.5.2 before reopening Outlook with updated data.** The new file format is incompatible with add-ins older than 1.4.
+Use `RefreshTraining.exe` to add missing Internet header clues to active training examples when you have the original messages in PST files. This optional x64 console program is included in the ZIP. It opens the PSTs read-only.
 
 1. Sign in with the Windows account that trained the add-in. Close Outlook completely. Extract the ZIP and open PowerShell in the extracted folder.
 2. Preview with the first command below. Replace the sample path with your PST. For multiple archives, pass all their paths on the same command line so the utility can compare copies.
 3. Check the profile path and the **Good** and **Spam** rows. Each row shows how many active examples will have headers, how many already had them and how many matched. Missing messages, unusable headers and conflicting copies are counted separately for each class. A partial refresh is fine. If either class has fewer than 20 examples with headers, the add-in will keep those clues and wait for more training before using them. You can also add another PST to improve coverage.
 4. If the preview looks right, repeat with `--apply`. This rescans the files, verifies an updated copy of the training database, and replaces the original while keeping a separate backup.
-5. Open Outlook with version 1.5.2. Check the counts in **Settings** and inspect a message with **Show Clues**. Previously saved scores remain unchanged.
+5. Reopen Outlook. Check the counts in **Settings** and inspect a message with **Show Clues**. Saved scores remain unchanged.
 
 ```powershell
 .\RefreshTraining.exe "D:\Mail\Outlook.pst"
@@ -108,8 +100,8 @@ When Outlook has no usable Internet headers, SpamBayes still uses the sender, su
 If there is only one local training profile it is selected automatically. For multiple profiles, add `--profile "Outlook"` using the exact Outlook profile name. Alternatively, `--data-dir "D:\Backup\Profile"` selects a directory containing `training.sb` and its corresponding `settings.xml`. Preview writes nothing. The program never opens Outlook, changes a PST, trains a new message, or moves or rescores mail.
 
 - **Matching** uses the exact [message search key](https://learn.microsoft.com/en-us/openspecs/office_file_formats/ms-pst/6a967f44-cec3-403d-9100-7313656cc65c) across all folders in the supplied PSTs. A message's location never determines its label. Copies with conflicting header clues, missing messages and messages without usable headers keep their existing training. The utility skips examples that already include header clues. Running it again with additional archives can fill in more examples.
-- **Training** retains the latest corrections, per-class training order and label-only records. The utility uses the saved limits and Received setting. With older settings, the defaults are 1,000 active examples of each class and detailed routing off. If the old file exceeds the limits, the oldest examples beyond them become labels only when the updated file is written. The preview shows these counts. The utility reuses saved text and attachment clues, applies the add-in's author fallback and keeps the same 4,096-token limit. New clues can displace trailing tokens in a full example.
-- **Backup** is a byte-for-byte copy of the prior protected file named `training.sb.before-headers-*.bak` beside the database. The utility leaves `training.sb.lastgood` alone. To undo the refresh, close Outlook, keep a copy of the current database and copy the printed backup over `training.sb`. This restores the state at refresh time, including its training counts and file format. Any subsequent training is absent from that backup.
+- **Training** retains the latest corrections, per-class training order and label-only records. The utility uses the saved limits and Received setting. If either class exceeds its limit, the oldest examples beyond that limit become labels only when you apply the refresh. The preview shows these counts. The utility reuses saved text and attachment clues, applies the add-in's author fallback and keeps the same 4,096-token limit. New clues can displace trailing tokens in a full example.
+- **Backup** is a byte-for-byte copy of the protected training file named `training.sb.before-headers-*.bak` beside the database. The utility leaves `training.sb.lastgood` alone. To undo the refresh, close Outlook, keep a copy of the current database and copy the printed backup over `training.sb`. The backup contains only the training saved before the refresh.
 - **File support** matches PstFind. Use ordinary offline PSTs or copies. OSTs, password-protected archives and 4K-page PSTs are unsupported. An unreadable training file, invalid settings or a PST read failure stops the operation before replacement. Exit codes are 0 for a completed run, 1 for a processing error and 2 for invalid arguments. Check the counts for unmatched examples even on a successful run.
 
 ## Training limits and compaction
@@ -124,13 +116,13 @@ Scoring starts with one example of each kind. Until **both active counts reach 5
 
 The add-in appends each training batch to `training.sb` before changing the model. It compacts the file in small steps when mail processing is idle. It schedules cleanup when 64 examples are obsolete, or after 4 MiB of new records if any are obsolete. Loading the profile or saving Settings also schedules cleanup of smaller amounts. New training takes priority and restarts an unfinished rewrite.
 
-Training one message at a time can produce many small protected records. Version 1.4.1 also packs these together below the training limits, reducing the number of records Windows has to decrypt at startup. Cleanup runs when there are at least 128 records and at least four times the estimated number of compacted blocks. Packing alone keeps the same examples, training order and scores.
+Training one message at a time can produce many small protected records. SpamBayes packs these together to reduce the number of records Windows has to decrypt at startup, even when both classes are below their training limits. Packing runs when there are at least 128 records and at least four times the estimated number of compacted blocks. It preserves the examples, training order and scores.
 
 Compaction verifies the protected blocks of a separate file before replacing the original. The previous file becomes `training.sb.lastgood`. If compaction fails, check disk space and permissions and save Settings to retry. The limits bound active examples, not the exact number of bytes. Message lengths vary, the label history grows with distinct messages and the backup can temporarily be larger than the compacted file. Activity logs are separate.
 
 ## Display scores in the monitored, Spam and Unsure folders
 
-The add-in registers **SpamBayes Score** in each configured folder on startup and whenever you save SpamBayes settings. It sets the score column in the current table views to [whole numbers](https://learn.microsoft.com/en-us/office/vba/api/outlook.olformatnumber) without rewriting old messages. New scores are saved as whole numbers from 0 to 100.
+The add-in registers **SpamBayes Score** in each configured folder on startup and whenever you save SpamBayes settings. It saves scores as [whole numbers](https://learn.microsoft.com/en-us/office/vba/api/outlook.olformatnumber) from 0 to 100 and sets the column format in each folder's current table view.
 
 In each folder where you want the column, open **View > View Settings > Columns**. Under **Select available columns from**, choose **User-defined fields in folder**. Select **SpamBayes Score**, click **Add**, then click **OK** twice. If the column is hidden, try **View > Change View > Single**.
 
@@ -158,11 +150,13 @@ Automatic filtering and both move options start **off**. The default monitored f
 
 Thresholds are adjustable and use the full probability before rounding. For example, 89.8% displays as 90 and still falls in Unsure at the default thresholds. The two move options affect both **Filter Now** and automatic scoring. Automatic processing skips trained messages and items with a saved score, including zero. Filter Now can rescore them and apply enabled moves to untrained mail. Trained messages stay in place. Neither path moves mail without distinguishing clues. No command deletes mail. **Show Clues** recomputes the score with current training and shows more precision.
 
-For automatic filing, SpamBayes checks Outlook's [unread flag](https://learn.microsoft.com/en-us/office/vba/api/outlook.mailitem.unread) and [received time](https://learn.microsoft.com/en-us/office/vba/api/outlook.mailitem.receivedtime) before saving the score and again before moving the message. A received time ahead of the PC clock no longer blocks a move, even if the time difference is large. The age check excludes messages older than 72 hours. An ambiguous or unavailable time or an unknown read state still prevents automatic filing. Dates without a time zone are interpreted as local time. **Filter Now** and explicit training commands have no age or read restriction.
+For automatic filing, SpamBayes checks Outlook's [unread flag](https://learn.microsoft.com/en-us/office/vba/api/outlook.mailitem.unread) and [received time](https://learn.microsoft.com/en-us/office/vba/api/outlook.mailitem.receivedtime) before saving the score and again before moving the message. Only unread messages no more than 72 hours old qualify. Timestamps ahead of the PC clock pass the age check. An ambiguous or unavailable time or an unknown read state prevents automatic filing. Dates without a time zone are interpreted as local time. **Filter Now** and explicit training commands have no age or read restriction.
 
-**Restores can still resemble deliveries.** A recent unread message restored from an unrelated folder can be filed if it has no score or training label. Mark it read before restoring it to keep it in Monitor. Moving a message from Spam or Unsure to Monitor continues to train it as good mail.
+**Restoring mail can trigger automatic filing.** A recent unread message restored from an unrelated folder can be filed if it has no score or training label. Mark it read before restoring it to keep it in Monitor. Moving a message from Spam or Unsure to Monitor trains it as good mail.
 
 ## Profile repair
+
+**Settings (!)** indicates a problem. Opening Settings acknowledges temporary alerts even if you click Cancel. Alerts that require a repair remain until you resolve the problem. Acknowledging an unconfirmed move does not retry it or lift the block on automatic retries.
 
 - If settings cannot be parsed or Outlook cannot compare the saved folder IDs, monitoring and training pause. If a data file is missing, open it and restart Outlook to retry the saved settings. To change folders instead, open **Settings (!)** and reselect the folders and options. Saving creates a backup of the original as `settings.xml.<id>.bak`.
 - If another program locks `training.sb`, release the lock and choose **Settings (!) > Retry access**. You can also retry after correcting a first-run permission problem. Retry can create a new training file if none existed. If the add-in already saw an existing file in this session, it waits for that file to become available. Settings reopens with the result. Use **Filter Now** for arrivals during the pause.
@@ -192,6 +186,6 @@ The build creates a local strong-name key on first use, verifies the DLL, builds
 | `python -B .\RefreshTraining\test.py` | Test the packaged utility against synthetic PSTs and protected profiles. Requires Python 3 and pywin32. |
 | `.\build.ps1 -TestLive -SkipPackage` | Also connect to Outlook, check the default Inbox type and briefly subscribe to and remove empty BeforeItemMove and ItemAdd handlers. Run this from the same interactive Windows session as Outlook, with Outlook already open. |
 
-The live check leaves the registry and mail untouched. It uses [Outlook automation](https://learn.microsoft.com/en-us/office/vba/outlook/concepts/getting-started/automating-outlook-from-other-office-applications) and can fail in an isolated session. To verify the Ribbon and actual filing behavior, follow the first-run steps above.
+The live check leaves the registry and mail untouched. It uses [Outlook automation](https://learn.microsoft.com/en-us/office/vba/outlook/concepts/getting-started/automating-outlook-from-other-office-applications) and can fail in an isolated session. Use the [live test](#first-run-and-live-test) to verify the Ribbon, drag-and-drop training, score display and filing in Outlook.
 
 The design follows the [original SpamBayes Outlook plug-in](https://spambayes.sourceforge.io/applications.html) and the [classifier by Tim Peters and contributors](https://github.com/smontanaro/spambayes/blob/master/spambayes/spambayes/classifier.py). This implementation uses the [unigram defaults](https://github.com/smontanaro/spambayes/blob/master/spambayes/spambayes/Options.py), including Robinson smoothing with strength 0.45, a neutral prior of 0.5, a minimum distance of 0.1, and chi-square combination of up to 150 distinct clues. The [original tokenizer](https://github.com/smontanaro/spambayes/blob/master/spambayes/spambayes/tokenizer.py) informed the token naming conventions.
